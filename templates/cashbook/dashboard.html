@@ -1,0 +1,106 @@
+{% extends "cashbook/base.html" %}
+
+{% block content %}
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">Today is {{ today }}</p>
+        <h1>Know your money before the day ends.</h1>
+    </div>
+    <a class="button secondary" href="{% url 'reports' %}">View report</a>
+</section>
+
+<section class="metric-grid">
+    <article class="metric highlight">
+        <span>Today sales</span>
+        <strong>K{{ metrics.today_sales }}</strong>
+    </article>
+    <article class="metric">
+        <span>Month profit</span>
+        <strong>K{{ metrics.month_profit }}</strong>
+    </article>
+    <article class="metric">
+        <span>Cash position</span>
+        <strong>K{{ metrics.cash_position }}</strong>
+    </article>
+    <article class="metric warning">
+        <span>Money owed by customers</span>
+        <strong>K{{ metrics.debt_total }}</strong>
+    </article>
+</section>
+
+<section class="split">
+    <div class="panel">
+        <div class="panel-head">
+            <h2>Add money record</h2>
+            <p>Sales, stock, expenses, deposits, and withdrawals.</p>
+        </div>
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            <input type="hidden" name="form_kind" value="record">
+            {{ record_form.as_p }}
+            <button class="button" type="submit">Save record</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head">
+            <h2>Add customer debt</h2>
+            <p>Track people who took goods or services on credit.</p>
+        </div>
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            <input type="hidden" name="form_kind" value="debt">
+            {{ debt_form.as_p }}
+            <button class="button" type="submit">Save debt</button>
+        </form>
+    </div>
+</section>
+
+<section class="split">
+    <div class="panel">
+        <div class="panel-head row">
+            <div>
+                <h2>Today records</h2>
+                <p>Last entries for the day.</p>
+            </div>
+            <a href="{% url 'records' %}">All records</a>
+        </div>
+        <div class="list">
+            {% for record in today_records %}
+                <div class="list-row">
+                    <div>
+                        <strong>{{ record.description }}</strong>
+                        <small>{{ record.get_record_type_display }} via {{ record.get_payment_method_display }}</small>
+                    </div>
+                    <span>K{{ record.amount }}</span>
+                </div>
+            {% empty %}
+                <p class="empty">No records yet. Add your first sale or expense above.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head row">
+            <div>
+                <h2>Customer debts</h2>
+                <p>Open and recently paid balances.</p>
+            </div>
+            <a href="{% url 'debts' %}">All debts</a>
+        </div>
+        <div class="list">
+            {% for debt in recent_debts %}
+                <div class="list-row">
+                    <div>
+                        <strong>{{ debt.customer_name }}</strong>
+                        <small>{{ debt.item_or_reason }} - {{ debt.get_status_display }}</small>
+                    </div>
+                    <span>K{{ debt.balance }}</span>
+                </div>
+            {% empty %}
+                <p class="empty">No customer debts recorded.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "cashbook/base.html" %}
+
+{% block content %}
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">Credit control</p>
+        <h1>Customer Debts</h1>
+    </div>
+    <div class="total-pill">Open total: K{{ open_total }}</div>
+</section>
+
+<section class="panel">
+    <form method="get" class="toolbar">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+            <option value="open" {% if status == "open" %}selected{% endif %}>Open</option>
+            <option value="paid" {% if status == "paid" %}selected{% endif %}>Paid</option>
+            <option value="all" {% if status == "all" %}selected{% endif %}>All</option>
+        </select>
+        <button class="button secondary" type="submit">Apply</button>
+    </form>
+
+    <div class="list">
+        {% for debt in debts %}
+            <div class="debt-row">
+                <div>
+                    <strong>{{ debt.customer_name }}</strong>
+                    <small>{{ debt.item_or_reason }}</small>
+                    {% if debt.phone %}<small>{{ debt.phone }}</small>{% endif %}
+                </div>
+                <div class="debt-actions">
+                    <span>K{{ debt.balance }}</span>
+                    {% if debt.status == "open" %}
+                        <form method="post" action="{% url 'mark_debt_paid' debt.id %}">
+                            {% csrf_token %}
+                            <button class="button mini" type="submit">Paid</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <p class="empty">No debts found.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "cashbook/base.html" %}
+
+{% block content %}
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">Business setup</p>
+        <h1>Profile</h1>
+    </div>
+</section>
+
+<section class="panel narrow">
+    <form method="post" class="form-grid">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button class="button" type="submit">Update profile</button>
+    </form>
+</section>
+{% endblock %}

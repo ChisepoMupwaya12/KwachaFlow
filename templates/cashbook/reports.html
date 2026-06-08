@@ -1,0 +1,64 @@
+{% extends "cashbook/base.html" %}
+
+{% block content %}
+<section class="page-heading">
+    <div>
+        <p class="eyebrow">{{ start }} to {{ today }}</p>
+        <h1>30-Day Report</h1>
+    </div>
+</section>
+
+<section class="metric-grid">
+    <article class="metric highlight">
+        <span>Sales</span>
+        <strong>K{{ sales }}</strong>
+    </article>
+    <article class="metric">
+        <span>Expenses</span>
+        <strong>K{{ expenses }}</strong>
+    </article>
+    <article class="metric">
+        <span>Stock bought</span>
+        <strong>K{{ stock }}</strong>
+    </article>
+    <article class="metric warning">
+        <span>Owner withdrawals</span>
+        <strong>K{{ withdrawals }}</strong>
+    </article>
+    <article class="metric profit">
+        <span>Simple profit</span>
+        <strong>K{{ profit }}</strong>
+    </article>
+</section>
+
+<section class="panel">
+    <div class="panel-head">
+        <h2>Report entries</h2>
+        <p>Simple profit is sales minus expenses and stock bought.</p>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                    <tr>
+                        <td>{{ record.record_date }}</td>
+                        <td>{{ record.get_record_type_display }}</td>
+                        <td>{{ record.description }}</td>
+                        <td>K{{ record.amount }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="4">No records in this period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
