@@ -1,8 +1,10 @@
+import csv
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db.models import Sum
+from django.db.models import Q, Sum
+from django.http import HttpResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -17,7 +19,9 @@ def get_business():
         defaults={
             "name": "KwachaFlow",
             "owner_name": "Business Owner",
-            "location": "Ndola, Copperbelt",
+            "location": "",
+            "currency": "K",
+            "tax_rate": 0,
         },
     )
     return business
@@ -67,6 +71,28 @@ def dashboard(request):
     cash_position = business.opening_cash + sum((record.signed_amount for record in all_records), Decimal("0"))
     debt_total = sum((debt.balance for debt in business.debts.filter(status=CustomerDebt.OPEN)), Decimal("0"))
 
+    type_breakdown = []
+    for value, label in MoneyRecord.RECORD_TYPES:
+        type_breakdown.append({
+            "label": label,
+            "total": money_sum(month_records, value),
+        })
+
+    category_totals = (
+        all_records
+        .exclude(category="")
+        .values("category")
+        .annotate(total=Sum("amount"))
+        .order_by("-total")[:4]
+    )
+    max_type_total = max((item["total"] for item in type_breakdown), default=Decimal("1"))
+    for item in type_breakdown:
+        item["percent"] = int((item["total"] / max_type_total) * 100) if max_type_total else 0
+
+    max_category_total = max((item["total"] for item in category_totals), default=Decimal("1"))
+    for item in category_totals:
+        item["percent"] = int((item["total"] / max_category_total) * 100) if max_category_total else 0
+
     context = {
         "business": business,
         "record_form": record_form,
@@ -84,6 +110,10 @@ def dashboard(request):
             "cash_position": cash_position,
             "debt_total": debt_total,
         },
+        "type_breakdown": type_breakdown,
+        "category_totals": category_totals,
+        "max_type_total": max_type_total,
+        "max_category_total": max_category_total,
     }
     return render(request, "cashbook/dashboard.html", context)
 
@@ -91,33 +121,95 @@ def dashboard(request):
 def records(request):
     business = get_business()
     record_type = request.GET.get("type", "")
+    search = request.GET.get("search", "")
+    export = request.GET.get("export") == "csv"
     records_qs = business.records.all()
 
     if record_type:
         records_qs = records_qs.filter(record_type=record_type)
+
+    if search:
+        records_qs = records_qs.filter(
+            Q(description__icontains=search)
+            | Q(category__icontains=search)
+            | Q(payment_method__icontains=search)
+        )
+
+    record_total = records_qs.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    if export:
+        filename = f"kwachaflow_records_{timezone.localdate()}.csv"
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = f"attachment; filename=\"{filename}\""
+        writer = csv.writer(response)
+        writer.writerow(["Date", "Type", "Category", "Description", "Payment Method", "Amount"])
+        for record in records_qs.order_by("-record_date")[:500]:
+            writer.writerow([
+                record.record_date,
+                record.get_record_type_display(),
+                record.category_label,
+                record.description,
+                record.get_payment_method_display(),
+                record.amount,
+            ])
+        return response
 
     context = {
         "business": business,
         "records": records_qs[:80],
         "record_type": record_type,
         "record_types": MoneyRecord.RECORD_TYPES,
+        "record_count": records_qs.count(),
+        "record_total": record_total,
+        "search": search,
     }
     return render(request, "cashbook/records.html", context)
 
 
 def debts(request):
     business = get_business()
-    status = request.GET.get("status", CustomerDebt.OPEN)
+    status = request.GET.get("status", "all")
+    search = request.GET.get("search", "")
+    export = request.GET.get("export") == "csv"
     debts_qs = business.debts.all()
 
     if status in [CustomerDebt.OPEN, CustomerDebt.PAID]:
         debts_qs = debts_qs.filter(status=status)
 
+    if search:
+        debts_qs = debts_qs.filter(
+            Q(customer_name__icontains=search)
+            | Q(item_or_reason__icontains=search)
+            | Q(phone__icontains=search)
+        )
+
+    open_total = sum((debt.balance for debt in business.debts.filter(status=CustomerDebt.OPEN)), Decimal("0"))
+    overdue_total = sum((debt.balance for debt in debts_qs.filter(due_date__lt=timezone.localdate(), status=CustomerDebt.OPEN)), Decimal("0"))
+
+    if export:
+        filename = f"kwachaflow_debts_{timezone.localdate()}.csv"
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = f"attachment; filename=\"{filename}\""
+        writer = csv.writer(response)
+        writer.writerow(["Customer", "Phone", "Item", "Due Date", "Status", "Balance"])
+        for debt in debts_qs.order_by("status", "due_date")[:500]:
+            writer.writerow([
+                debt.customer_name,
+                debt.phone,
+                debt.item_or_reason,
+                debt.due_date or "",
+                debt.get_status_display(),
+                debt.balance,
+            ])
+        return response
+
     context = {
         "business": business,
         "debts": debts_qs[:80],
         "status": status,
-        "open_total": sum((debt.balance for debt in business.debts.filter(status=CustomerDebt.OPEN)), Decimal("0")),
+        "search": search,
+        "open_total": open_total,
+        "overdue_total": overdue_total,
     }
     return render(request, "cashbook/debts.html", context)
 
@@ -149,6 +241,7 @@ def reports(request):
     business = get_business()
     today = timezone.localdate()
     start = today - timedelta(days=29)
+    export = request.GET.get("export") == "csv"
     records_qs = business.records.filter(record_date__gte=start)
 
     sales = money_sum(records_qs, MoneyRecord.SALE)
@@ -156,6 +249,24 @@ def reports(request):
     stock = money_sum(records_qs, MoneyRecord.STOCK)
     withdrawals = money_sum(records_qs, MoneyRecord.CASH_OUT)
     profit = sales - expenses - stock
+    report_total = records_qs.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    if export:
+        filename = f"kwachaflow_report_{timezone.localdate()}.csv"
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = f"attachment; filename=\"{filename}\""
+        writer = csv.writer(response)
+        writer.writerow(["Date", "Type", "Category", "Description", "Payment Method", "Amount"])
+        for record in records_qs.order_by("-record_date")[:500]:
+            writer.writerow([
+                record.record_date,
+                record.get_record_type_display(),
+                record.category_label,
+                record.description,
+                record.get_payment_method_display(),
+                record.amount,
+            ])
+        return response
 
     context = {
         "business": business,
@@ -167,5 +278,7 @@ def reports(request):
         "withdrawals": withdrawals,
         "profit": profit,
         "records": records_qs[:120],
+        "record_count": records_qs.count(),
+        "report_total": report_total,
     }
     return render(request, "cashbook/reports.html", context)

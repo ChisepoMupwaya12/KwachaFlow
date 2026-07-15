@@ -4,31 +4,41 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KwachaFlow | Money made clear</title>
+    <meta name="description" content="KwachaFlow - Money made clear. Track your business finances with ease.">
+    <title>{% block title %}KwachaFlow | Money made clear{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+    <meta name="theme-color" content="#7db7e8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="apple-touch-icon" href="{% static 'icons/icon.svg' %}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%237db7e8' width='100' height='100' rx='20'/><text x='50' y='70' font-size='80' font-weight='bold' fill='white' text-anchor='middle' font-family='system-ui'>K</text></svg>'>
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="{% url 'dashboard' %}">
+        <a class="brand" href="{% url 'dashboard' %}" title="Go to Dashboard">
             <span class="brand-mark">K</span>
-            <span>
+            <div>
                 <strong>{{ business.name }}</strong>
-                <small>{{ business.location }}</small>
-            </span>
+                <small>Track cash, credit and profit with beautiful clarity.</small>
+            </div>
         </a>
-        <nav class="nav">
-            <a href="{% url 'dashboard' %}">Dashboard</a>
-            <a href="{% url 'records' %}">Records</a>
-            <a href="{% url 'debts' %}">Debts</a>
-            <a href="{% url 'reports' %}">Reports</a>
-            <a href="{% url 'profile' %}">Profile</a>
+        <nav class="nav" aria-label="Main navigation">
+            <a href="{% url 'dashboard' %}" title="View Dashboard">📊 Dashboard</a>
+            <a href="{% url 'records' %}" title="View Money Records">📝 Records</a>
+            <a href="{% url 'debts' %}" title="Manage Customer Debts">💳 Debts</a>
+            <a href="{% url 'reports' %}" title="View Reports">📈 Reports</a>
+            <a href="{% url 'profile' %}" title="Edit Your Profile">👤 Profile</a>
+            <form method="post" action="{% url 'logout' %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="nav-logout" style="background: none; border: none; padding: 8px 14px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.3s ease;">🚪 Logout</button>
+            </form>
         </nav>
     </header>
 
     {% if messages %}
-        <div class="messages">
+        <div class="messages" role="alert">
             {% for message in messages %}
-                <p>{{ message }}</p>
+                <p>✓ {{ message }}</p>
             {% endfor %}
         </div>
     {% endif %}
@@ -36,5 +46,15 @@
     <main class="page">
         {% block content %}{% endblock %}
     </main>
+
+    <footer>
+        <p>&copy; 2024 KwachaFlow. Money made clear. | Secured with phone login</p>
+    </footer>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('{% static "js/service-worker.js" %}')
+                .catch(() => {});
+        }
+    </script>
 </body>
 </html>

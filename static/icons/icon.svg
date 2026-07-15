@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="28" fill="#7db7e8"/>
+  <circle cx="60" cy="42" r="18" fill="#ffffff" opacity="0.2"/>
+  <path d="M42 76c0-12 10-22 22-22s22 10 22 22v10H42V76Z" fill="#ffffff" opacity="0.35"/>
+  <text x="60" y="88" text-anchor="middle" font-size="50" font-family="Outfit, sans-serif" fill="#ffffff" font-weight="700">K</text>
+</svg>

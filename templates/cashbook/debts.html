@@ -1,23 +1,41 @@
 {% extends "cashbook/base.html" %}
 
+{% block title %}Customer Debts | KwachaFlow{% endblock %}
+
 {% block content %}
 <section class="page-heading">
     <div>
-        <p class="eyebrow">Credit control</p>
+        <p class="eyebrow">👥 Credit control</p>
         <h1>Customer Debts</h1>
     </div>
-    <div class="total-pill">Open total: K{{ open_total }}</div>
+    <div class="total-pill">💳 Open total: {{ business.currency }}{{ open_total|default:"0.00" }}</div>
 </section>
 
 <section class="panel">
+    <div class="panel-head row">
+        <div>
+            <h2>Outstanding and overdue</h2>
+            <p>{% if overdue_total > 0 %}Overdue total: {{ business.currency }}{{ overdue_total }}{% else %}No overdue debts right now.{% endif %}</p>
+        </div>
+        <div class="toolbar-actions">
+            <a class="button mini" href="?export=csv{% if status %}&status={{ status }}{% endif %}{% if search %}&search={{ search }}{% endif %}">⬇️ Download CSV</a>
+        </div>
+    </div>
+
     <form method="get" class="toolbar">
-        <label for="status">Status</label>
-        <select id="status" name="status">
-            <option value="open" {% if status == "open" %}selected{% endif %}>Open</option>
-            <option value="paid" {% if status == "paid" %}selected{% endif %}>Paid</option>
-            <option value="all" {% if status == "all" %}selected{% endif %}>All</option>
-        </select>
-        <button class="button secondary" type="submit">Apply</button>
+        <div>
+            <label for="search">Search debts:</label>
+            <input id="search" name="search" value="{{ search }}" placeholder="Search by customer, item, or phone" />
+        </div>
+        <div>
+            <label for="status">Filter by status:</label>
+            <select id="status" name="status">
+                <option value="open" {% if status == "open" %}selected{% endif %}>🔴 Open</option>
+                <option value="paid" {% if status == "paid" %}selected{% endif %}>✅ Paid</option>
+                <option value="all" {% if status == "all" %}selected{% endif %}>📋 All</option>
+            </select>
+        </div>
+        <button class="button secondary" type="submit">🔍 Apply Filter</button>
     </form>
 
     <div class="list">
@@ -26,20 +44,26 @@
                 <div>
                     <strong>{{ debt.customer_name }}</strong>
                     <small>{{ debt.item_or_reason }}</small>
-                    {% if debt.phone %}<small>{{ debt.phone }}</small>{% endif %}
+                    <small class="debt-meta">
+                        {% if debt.due_date %}Due {{ debt.due_date|date:"M d, Y" }}{% else %}No due date{% endif %}
+                        {% if debt.is_overdue %}• <span class="overdue">Overdue</span>{% endif %}
+                    </small>
+                    {% if debt.phone %}<small style="color: var(--primary);">📞 {{ debt.phone }}</small>{% endif %}
                 </div>
                 <div class="debt-actions">
-                    <span>K{{ debt.balance }}</span>
+                    <span style="color: {% if debt.status == 'open' %}var(--danger); font-weight: 700;{% else %}var(--success); font-weight: 700;{% endif %}">{{ business.currency }}{{ debt.balance }}</span>
                     {% if debt.status == "open" %}
-                        <form method="post" action="{% url 'mark_debt_paid' debt.id %}">
+                        <form method="post" action="{% url 'mark_debt_paid' debt.id %}" style="display: inline;">
                             {% csrf_token %}
-                            <button class="button mini" type="submit">Paid</button>
+                            <button class="button mini success" type="submit">✅ Mark Paid</button>
                         </form>
+                    {% else %}
+                        <span style="color: var(--success); font-size: 13px; font-weight: 600;">✓ Completed</span>
                     {% endif %}
                 </div>
             </div>
         {% empty %}
-            <p class="empty">No debts found.</p>
+            <p class="empty">✨ No debts found. Your credit control is looking good!</p>
         {% endfor %}
     </div>
 </section>

@@ -1,61 +1,84 @@
 {% extends "cashbook/base.html" %}
 
+{% block title %}30-Day Report | KwachaFlow{% endblock %}
+
 {% block content %}
 <section class="page-heading">
     <div>
-        <p class="eyebrow">{{ start }} to {{ today }}</p>
+        <p class="eyebrow">📊 {{ start }} to {{ today }}</p>
         <h1>30-Day Report</h1>
+    </div>
+    <div class="hero-actions" style="gap: 12px;">
+        <a class="button secondary" href="{% url 'dashboard' %}">← Back to Dashboard</a>
+        <a class="button mini" href="?export=csv">⬇️ Download report CSV</a>
     </div>
 </section>
 
 <section class="metric-grid">
     <article class="metric highlight">
-        <span>Sales</span>
-        <strong>K{{ sales }}</strong>
+        <span>💵 Sales</span>
+        <strong>{{ business.currency }}{{ sales|default:"0.00" }}</strong>
+    </article>
+    <article class="metric danger" style="border-color: var(--danger-light); background: var(--danger-light);">
+        <span>💸 Expenses</span>
+        <strong style="background: linear-gradient(135deg, var(--danger), #dc2626); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">{{ business.currency }}{{ expenses|default:"0.00" }}</strong>
     </article>
     <article class="metric">
-        <span>Expenses</span>
-        <strong>K{{ expenses }}</strong>
-    </article>
-    <article class="metric">
-        <span>Stock bought</span>
-        <strong>K{{ stock }}</strong>
+        <span>📦 Stock bought</span>
+        <strong>{{ business.currency }}{{ stock|default:"0.00" }}</strong>
     </article>
     <article class="metric warning">
-        <span>Owner withdrawals</span>
-        <strong>K{{ withdrawals }}</strong>
+        <span>💳 Owner withdrawals</span>
+        <strong style="background: linear-gradient(135deg, var(--warning), #d97706); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">{{ business.currency }}{{ withdrawals|default:"0.00" }}</strong>
     </article>
-    <article class="metric profit">
-        <span>Simple profit</span>
-        <strong>K{{ profit }}</strong>
+    <article class="metric profit" style="grid-column: {% if forloop.counter == 5 %}1 / -1; max-width: 100%;{% endif %}">
+        <span>📈 Simple profit</span>
+        <strong style="font-size: 28px;">{{ business.currency }}{{ profit|default:"0.00" }}</strong>
+        <p style="margin: 12px 0 0; font-size: 12px; color: var(--muted);">Sales minus expenses and stock bought</p>
     </article>
+</section>
+
+<section class="panel quick-summary">
+    <div class="panel-head row">
+        <div>
+            <h2>📌 Period snapshot</h2>
+            <p>{{ record_count }} records in the last 30 days.</p>
+        </div>
+        <div class="total-pill">Total transaction value: {{ business.currency }}{{ report_total }}</div>
+    </div>
 </section>
 
 <section class="panel">
     <div class="panel-head">
-        <h2>Report entries</h2>
-        <p>Simple profit is sales minus expenses and stock bought.</p>
+        <h2>📋 Report entries</h2>
+        <p>Detailed breakdown of all transactions in this period.</p>
     </div>
     <div class="table-wrap">
         <table>
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Description</th>
-                    <th>Amount</th>
+                    <th>📅 Date</th>
+                    <th>📂 Type</th>
+                    <th>🏷 Category</th>
+                    <th>📝 Description</th>
+                    <th style="text-align: right;">💰 Amount</th>
                 </tr>
             </thead>
             <tbody>
                 {% for record in records %}
                     <tr>
-                        <td>{{ record.record_date }}</td>
-                        <td>{{ record.get_record_type_display }}</td>
+                        <td>{{ record.record_date|date:"M d, Y" }}</td>
+                        <td><span style="display: inline-block; padding: 4px 8px; background: var(--primary-light); color: var(--primary-dark); border-radius: 4px; font-weight: 600; font-size: 12px;">{{ record.get_record_type_display }}</span></td>
+                        <td>{{ record.category_label }}</td>
                         <td>{{ record.description }}</td>
-                        <td>K{{ record.amount }}</td>
+                        <td style="text-align: right; font-weight: 600;">{{ business.currency }}{{ record.amount }}</td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="4">No records in this period.</td></tr>
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 40px 20px; color: var(--muted);">
+                            ✨ No records in this period.
+                        </td>
+                    </tr>
                 {% endfor %}
             </tbody>
         </table>

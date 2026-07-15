@@ -1,47 +1,73 @@
 {% extends "cashbook/base.html" %}
 
+{% block title %}Money Records | KwachaFlow{% endblock %}
+
 {% block content %}
 <section class="page-heading">
     <div>
-        <p class="eyebrow">Money movement</p>
-        <h1>Records</h1>
+        <p class="eyebrow">💸 Money movement</p>
+        <h1>All Records</h1>
     </div>
+    <a class="button secondary" href="{% url 'dashboard' %}">← Back to Dashboard</a>
 </section>
 
 <section class="panel">
+    <div class="panel-head row">
+        <div>
+            <h2>📌 Records summary</h2>
+            <p>{{ record_count }} entries found.</p>
+        </div>
+        <div>
+            <span class="total-pill">Total: {{ business.currency }}{{ record_total }}</span>
+        </div>
+    </div>
+
     <form method="get" class="toolbar">
-        <label for="type">Filter</label>
-        <select id="type" name="type">
-            <option value="">All records</option>
-            {% for value, label in record_types %}
-                <option value="{{ value }}" {% if record_type == value %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-        <button class="button secondary" type="submit">Apply</button>
+        <div>
+            <label for="search">Search records:</label>
+            <input id="search" name="search" value="{{ search }}" placeholder="Search by description, category, or payment method" />
+        </div>
+        <div>
+            <label for="type">Filter by type:</label>
+            <select id="type" name="type">
+                <option value="">All records</option>
+                {% for value, label in record_types %}
+                    <option value="{{ value }}" {% if record_type == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="button secondary" type="submit">🔍 Apply Filter</button>
+        <a class="button mini" href="?export=csv{% if record_type %}&type={{ record_type }}{% endif %}{% if search %}&search={{ search }}{% endif %}">⬇️ Download CSV</a>
     </form>
 
     <div class="table-wrap">
         <table>
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Description</th>
-                    <th>Method</th>
-                    <th>Amount</th>
+                    <th>📅 Date</th>
+                    <th>📂 Type</th>
+                    <th>🏷 Category</th>
+                    <th>📝 Description</th>
+                    <th>💳 Method</th>
+                    <th style="text-align: right;">💰 Amount</th>
                 </tr>
             </thead>
             <tbody>
                 {% for record in records %}
                     <tr>
-                        <td>{{ record.record_date }}</td>
-                        <td>{{ record.get_record_type_display }}</td>
+                        <td>{{ record.record_date|date:"M d, Y" }}</td>
+                        <td><span style="display: inline-block; padding: 4px 8px; background: var(--primary-light); color: var(--primary-dark); border-radius: 4px; font-weight: 600; font-size: 12px;">{{ record.get_record_type_display }}</span></td>
+                        <td>{{ record.category_label }}</td>
                         <td>{{ record.description }}</td>
                         <td>{{ record.get_payment_method_display }}</td>
-                        <td>K{{ record.amount }}</td>
+                        <td style="text-align: right; font-weight: 600; color: {% if record.signed_amount > 0 %}var(--success){% else %}var(--danger){% endif %};">{{ business.currency }}{{ record.amount }}</td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="5">No records found.</td></tr>
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 40px 20px; color: var(--muted);">
+                            ✨ No records found. Start tracking your money!
+                        </td>
+                    </tr>
                 {% endfor %}
             </tbody>
         </table>

@@ -1,57 +1,127 @@
 {% extends "cashbook/base.html" %}
 
+{% block title %}Dashboard | KwachaFlow{% endblock %}
+
 {% block content %}
-<section class="page-heading">
+<section class="hero-panel">
     <div>
-        <p class="eyebrow">Today is {{ today }}</p>
-        <h1>Know your money before the day ends.</h1>
+        <p class="eyebrow">Welcome back, {{ business.owner_name|default:"Business Owner" }}</p>
+        <h1>Welcome to KwachaFlow</h1>
+        <p class="hero-copy">Track every sale, expense, stock purchase, and customer credit with effortless clarity. Your cashbook now feels modern, simple, and reliable.</p>
+        <div class="hero-actions">
+            <a class="button" href="#new-record">Record money</a>
+            <a class="button secondary" href="{% url 'debts' %}">Review debts</a>
+            <a class="button secondary" href="{% url 'reports' %}">View 30-day report</a>
+        </div>
     </div>
-    <a class="button secondary" href="{% url 'reports' %}">View report</a>
+    <div class="summary-grid">
+        <div class="summary-card">
+            <span>Business</span>
+            <strong>{{ business.name }}</strong>
+            <small>{{ business.owner_name|default:"Owner profile not set" }}</small>
+        </div>
+        <div class="summary-card">
+            <span>Opening cash</span>
+            <strong>{{ business.currency }}{{ business.opening_cash }}</strong>
+            <small>Starting balance for your books</small>
+        </div>
+        <div class="summary-card">
+            <span>Records today</span>
+            <strong>{{ today_records|length }}</strong>
+            <small>Recent activity at a glance</small>
+        </div>
+        <div class="summary-card">
+            <span>Open debt</span>
+            <strong>{{ business.currency }}{{ metrics.debt_total|default:"0.00" }}</strong>
+            <small>Current customer credit</small>
+        </div>
+    </div>
+</section>
+
+<section class="chart-grid">
+    <div class="panel">
+        <div class="panel-head">
+            <h2>📊 This month by type</h2>
+            <p>Compare sales, expenses, stock and withdrawals.</p>
+        </div>
+        <div class="chart-bars">
+            {% for item in type_breakdown %}
+                <div class="chart-bar">
+                    <div class="chart-bar-meta">
+                        <span>{{ item.label }}</span>
+                        <strong>{{ business.currency }}{{ item.total }}</strong>
+                    </div>
+                    <div class="bar-wrap">
+                        <div class="bar" style="width: {{ item.percent }}%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-head">
+            <h2>🏷 Top categories</h2>
+            <p>Most active categories from recent records.</p>
+        </div>
+        <div class="list">
+            {% for cat in category_totals %}
+                <div class="list-row">
+                    <div>
+                        <strong>{{ cat.category }}</strong>
+                        <small>{{ cat.total|floatformat:2 }} total</small>
+                    </div>
+                    <span>{{ business.currency }}{{ cat.total }}</span>
+                </div>
+            {% empty %}
+                <p class="empty">✨ Add records with categories to see your top activities.</p>
+            {% endfor %}
+        </div>
+    </div>
 </section>
 
 <section class="metric-grid">
     <article class="metric highlight">
-        <span>Today sales</span>
-        <strong>K{{ metrics.today_sales }}</strong>
+        <span>💵 Today sales</span>
+        <strong>{{ business.currency }}{{ metrics.today_sales|default:"0.00" }}</strong>
+    </article>
+    <article class="metric profit">
+        <span>📊 Month profit</span>
+        <strong>{{ business.currency }}{{ metrics.month_profit|default:"0.00" }}</strong>
     </article>
     <article class="metric">
-        <span>Month profit</span>
-        <strong>K{{ metrics.month_profit }}</strong>
-    </article>
-    <article class="metric">
-        <span>Cash position</span>
-        <strong>K{{ metrics.cash_position }}</strong>
+        <span>💰 Cash position</span>
+        <strong>{{ business.currency }}{{ metrics.cash_position|default:"0.00" }}</strong>
     </article>
     <article class="metric warning">
-        <span>Money owed by customers</span>
-        <strong>K{{ metrics.debt_total }}</strong>
+        <span>💳 Money owed</span>
+        <strong>{{ business.currency }}{{ metrics.debt_total|default:"0.00" }}</strong>
     </article>
 </section>
 
 <section class="split">
-    <div class="panel">
+    <div class="panel" id="new-record">
         <div class="panel-head">
-            <h2>Add money record</h2>
+            <h2>📝 Add money record</h2>
             <p>Sales, stock, expenses, deposits, and withdrawals.</p>
         </div>
         <form method="post" class="form-grid">
             {% csrf_token %}
             <input type="hidden" name="form_kind" value="record">
             {{ record_form.as_p }}
-            <button class="button" type="submit">Save record</button>
+            <button class="button" type="submit">💾 Save record</button>
         </form>
     </div>
 
     <div class="panel">
         <div class="panel-head">
-            <h2>Add customer debt</h2>
+            <h2>💳 Add customer debt</h2>
             <p>Track people who took goods or services on credit.</p>
         </div>
         <form method="post" class="form-grid">
             {% csrf_token %}
             <input type="hidden" name="form_kind" value="debt">
             {{ debt_form.as_p }}
-            <button class="button" type="submit">Save debt</button>
+            <button class="button" type="submit">💾 Save debt</button>
         </form>
     </div>
 </section>
@@ -60,10 +130,10 @@
     <div class="panel">
         <div class="panel-head row">
             <div>
-                <h2>Today records</h2>
+                <h2>📋 Today records</h2>
                 <p>Last entries for the day.</p>
             </div>
-            <a href="{% url 'records' %}">All records</a>
+            <a href="{% url 'records' %}" style="font-weight: 600;">View all →</a>
         </div>
         <div class="list">
             {% for record in today_records %}
@@ -72,10 +142,10 @@
                         <strong>{{ record.description }}</strong>
                         <small>{{ record.get_record_type_display }} via {{ record.get_payment_method_display }}</small>
                     </div>
-                    <span>K{{ record.amount }}</span>
+                    <span style="color: {% if record.signed_amount > 0 %}var(--success){% else %}var(--danger){% endif %}">{{ business.currency }}{{ record.amount }}</span>
                 </div>
             {% empty %}
-                <p class="empty">No records yet. Add your first sale or expense above.</p>
+                <p class="empty">✨ No records yet. Add your first sale or expense above.</p>
             {% endfor %}
         </div>
     </div>
@@ -83,22 +153,22 @@
     <div class="panel">
         <div class="panel-head row">
             <div>
-                <h2>Customer debts</h2>
+                <h2>👥 Customer debts</h2>
                 <p>Open and recently paid balances.</p>
             </div>
-            <a href="{% url 'debts' %}">All debts</a>
+            <a href="{% url 'debts' %}" style="font-weight: 600;">View all →</a>
         </div>
         <div class="list">
             {% for debt in recent_debts %}
                 <div class="list-row">
                     <div>
                         <strong>{{ debt.customer_name }}</strong>
-                        <small>{{ debt.item_or_reason }} - {{ debt.get_status_display }}</small>
+                        <small>{{ debt.item_or_reason }} - <span style="color: {% if debt.status == 'open' %}var(--danger){% else %}var(--success){% endif %}; font-weight: 600;">{{ debt.get_status_display }}</span></small>
                     </div>
-                    <span>K{{ debt.balance }}</span>
+                    <span>{{ business.currency }}{{ debt.balance }}</span>
                 </div>
             {% empty %}
-                <p class="empty">No customer debts recorded.</p>
+                <p class="empty">✨ No customer debts recorded.</p>
             {% endfor %}
         </div>
     </div>

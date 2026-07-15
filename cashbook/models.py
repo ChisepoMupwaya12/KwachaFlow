@@ -5,10 +5,12 @@ from django.utils import timezone
 
 
 class BusinessProfile(models.Model):
-    name = models.CharField(max_length=140, default="My Business")
+    name = models.CharField(max_length=140, default="KwachaFlow")
     owner_name = models.CharField(max_length=140, blank=True)
     phone = models.CharField(max_length=40, blank=True)
-    location = models.CharField(max_length=120, default="Ndola, Copperbelt")
+    location = models.CharField(max_length=120, blank=True)
+    currency = models.CharField(max_length=8, default="K")
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     opening_cash = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -45,6 +47,7 @@ class MoneyRecord(models.Model):
     record_type = models.CharField(max_length=20, choices=RECORD_TYPES)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     description = models.CharField(max_length=220)
+    category = models.CharField(max_length=100, blank=True)
     payment_method = models.CharField(max_length=20, choices=PAYMENT_METHODS, default=CASH)
     record_date = models.DateField(default=timezone.localdate)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -53,7 +56,15 @@ class MoneyRecord(models.Model):
         ordering = ["-record_date", "-created_at"]
 
     def __str__(self):
-        return f"{self.get_record_type_display()} - K{self.amount}"
+        return f"{self.category_label} - {self.amount_display}"
+
+    @property
+    def category_label(self):
+        return self.category or self.get_record_type_display()
+
+    @property
+    def amount_display(self):
+        return f"{self.amount}"
 
     @property
     def signed_amount(self):
@@ -91,6 +102,10 @@ class CustomerDebt(models.Model):
     def balance(self):
         balance = self.amount - self.amount_paid
         return max(balance, Decimal("0"))
+
+    @property
+    def is_overdue(self):
+        return self.due_date and self.balance > 0 and self.due_date < timezone.localdate()
 
     def save(self, *args, **kwargs):
         self.status = self.PAID if self.balance <= 0 else self.OPEN
